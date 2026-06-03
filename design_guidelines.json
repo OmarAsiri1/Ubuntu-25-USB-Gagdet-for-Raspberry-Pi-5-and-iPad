@@ -1,0 +1,98 @@
+{
+  "theme": "light",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) - Adapted for Professional Education App",
+  "domain": "Education / School Administration Utility",
+  "typography": {
+    "primary_font": "Cairo, sans-serif",
+    "secondary_font": "Tajawal, sans-serif",
+    "scales": {
+      "h1_hero": "text-3xl sm:text-4xl font-black tracking-tight",
+      "h2_section": "text-2xl font-bold tracking-tight",
+      "h3_card": "text-lg sm:text-xl font-bold",
+      "body_main": "text-base leading-relaxed",
+      "body_small": "text-sm text-slate-500",
+      "label": "text-xs font-bold uppercase tracking-[0.1em]"
+    },
+    "rules": [
+      "Use Cairo for all headings to ensure excellent Arabic legibility and modern structure.",
+      "Never use Inter or generic sans for Arabic text.",
+      "Headings must have tight letter spacing, and body text should have relaxed line height for Arabic diacritics."
+    ]
+  },
+  "color_palette": {
+    "base": {
+      "background": "#F8FAFC",
+      "surface": "#FFFFFF",
+      "surface_glass": "bg-white/80 backdrop-blur-xl"
+    },
+    "primary": {
+      "main": "#2563EB",
+      "hover": "#1D4ED8",
+      "light": "#DBEAFE"
+    },
+    "text": {
+      "primary": "#0F172A",
+      "secondary": "#475569",
+      "disabled": "#94A3B8"
+    },
+    "status": {
+      "conflict_error": "#EF4444",
+      "conflict_bg": "#FEE2E2",
+      "assigned_success": "#10B981",
+      "assigned_bg": "#D1FAE5",
+      "warning": "#F59E0B"
+    },
+    "border": "#E2E8F0"
+  },
+  "spacing_and_layout": {
+    "philosophy": "Thumb-friendly, bottom-centric, highly legible dense data grids for mobile.",
+    "rules": [
+      "Mobile-first: Maximum use of vertical space. Use Bottom Sheets for secondary actions instead of new screens.",
+      "Grid System: Use compact RTL grids for weekly schedules. Day cards for daily view.",
+      "Spacing: Generous padding inside cards (p-4 to p-6) to let Arabic text breathe.",
+      "Safe Areas: Ensure padding at the bottom to account for mobile home bars."
+    ],
+    "rtl_specifics": [
+      "Always use logical CSS properties in Tailwind: `ms-` (margin-start), `me-`, `ps-`, `pe-`, `text-start`, `text-end`.",
+      "Ensure the root container has `dir=\"rtl\"`.",
+      "Flip directional icons (e.g., 'Chevron Right' becomes 'Chevron Left' for proceeding forward in RTL)."
+    ]
+  },
+  "components": {
+    "schedule_grid": {
+      "style": "Clean table/grid with sticky header and first column (for days/periods).",
+      "interaction": "Horizontal scroll for periods, vertical scroll for days. Tap cell to open Bottom Sheet to assign/edit."
+    },
+    "bottom_sheet": {
+      "style": "Rounded top corners (rounded-t-3xl), white surface, drop-shadow-2xl, subtle drag handle at top.",
+      "usage": "Use for 'Add Teacher', 'Edit Period', and 'Filter' actions."
+    },
+    "cards": {
+      "style": "Flat background, 1px solid border (border-slate-200), no drop shadow by default. Hover/Active state gets subtle shadow-md.",
+      "padding": "p-5"
+    },
+    "buttons": {
+      "primary": "bg-blue-600 text-white font-bold rounded-xl py-3 px-6 active:bg-blue-700 active:scale-95 transition-all",
+      "secondary": "bg-slate-100 text-slate-700 font-bold rounded-xl py-3 px-6 active:bg-slate-200 transition-all"
+    }
+  },
+  "icons_and_media": {
+    "icon_library": "lucide-react",
+    "image_urls": {
+      "splash_background": {
+        "url": "https://images.unsplash.com/photo-1711873316332-acb6930211e1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwZWR1Y2F0aW9uJTIwc2Nob29sJTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc4MDQ4NzMyM3ww&ixlib=rb-4.1.0&q=85",
+        "description": "Minimalist white architecture, use as subtle splash screen or onboarding background with heavy white overlay (bg-white/80)."
+      }
+    }
+  },
+  "instructions_to_main_agent": [
+    "Build standard React/Tailwind components using `.js` extensions.",
+    "Implement the Onboarding Wizard to configure: periods per day (6 or 7) and sections per grade.",
+    "Implement the Core Logic: A fair distribution algorithm ensuring teachers get exactly their required load (2 daysx7, 1x6, 1x5, 1x3) and no empty periods after their last period.",
+    "Ensure RTL is completely functional. Text aligns right natively. Use `dir=\"rtl\"` in the main app wrapper.",
+    "Build the Schedule View as the primary feature: Must be highly readable on mobile. Use distinct background colors for assigned slots vs empty slots vs conflicts.",
+    "Export functionality: Implement PDF export for the generated schedule.",
+    "All data must be saved to LocalStorage (or AsyncStorage if strictly React Native, but use standard Web Storage APIs if building as a web app mimicking mobile).",
+    "Add `data-testid` to all interactive elements for automated testing."
+  ]
+}

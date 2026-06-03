@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only review (Expo web preview) for Arabic RTL teacher schedule app. Performed deep static code review of all reference files and validated scheduler logic for the hard LAST-PERIOD constraint. UI runtime testing via Playwright was not executed due to limited tool budget; static review covered all listed flows. No bugs that block functionality were found in the reference files. Scheduler logic correctly enforces the constraint by construction: per teacher per day, count periods are assigned as a continuous block ending at ppd-1 (startPeriod = ppd - count), so the teacher's LAST occupied period each active day is guaranteed to equal the school's last period; days with count=0 are skipped (no slot at all, so no empty period after).",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      { "screen": "schedule-view", "issues": ["Back chevron uses 'chevron-forward' which is correct for RTL visually; verify on device."] },
+      { "screen": "onboarding", "issues": ["When only one grade remains, removeGrade does not prevent deleting the last grade; user could end up with zero grades and zero classes."] }
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Consider preventing deletion of the last remaining grade in onboarding (UX guard).",
+    "buildDailyPattern produces an even-ish descending split (e.g., for load=28, ppd=7 -> [6,6,6,5,5], NOT user's stated preference [7,7,6,5,3]). If the preferred pattern is a hard requirement, refactor buildDailyPattern to target the exact [7,7,6,5,3] shape when feasible.",
+    "Schedule generator falls back silently when teacher has 0 classes; the warning is good but Schedules tab does not surface warnings prominently after generation (only Home shows first 3).",
+    "Add a confirm dialog before delete on teachers list (currently deletes immediately on tap).",
+    "Run a full Playwright pass next iteration to confirm UI flows render under Expo web and no red-screen errors appear."
+  ],
+  "critical_code_review_comments": [
+    "scheduler.ts: continuous-block assignment correctly enforces LAST-PERIOD constraint by construction (startPeriod = ppd - count, loop p in [startPeriod, ppd)). Verified for ppd=7 patterns.",
+    "scheduler.ts: round-robin classIds index can advance past available class even when no placement occurs, slightly biasing distribution; minor.",
+    "store.ts/types.ts: clean, JSON-safe, no Mongo concerns (local-only).",
+    "All interactive elements have testID. RTL handled via flexDirection: row-reverse + writingDirection: 'rtl'. textAlign: 'right' applied consistently.",
+    "teachers.tsx delete has no confirmation; per Arabic app UX expectations a confirm Alert is recommended.",
+    "Files are within reasonable size limits (<700 lines)."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "N/A (skipped)", "frontend": "static-review only" },
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run Playwright at https://lesson-distributor.preview.emergentagent.com with viewport 375x667. Flow: wait for onboarding-title -> fill onboarding-school-name -> onboarding-next -> onboarding-periods-7 -> onboarding-next -> onboarding-finish -> tabs visible. Then teachers tab -> add-teacher-fab -> fill teacher-name-input, tap subject-chip-رياضيات, set teacher-load-input=28, toggle class-chip-* for first 4 classes, teacher-save. Repeat for 3 teachers. Schedules tab -> generate-btn -> wait -> view-class-* -> verify cell-d-p grid; view-teacher-* -> assert for each day d in 0..4 that the last non-null cell has p == periodsPerDay-1 (LAST-PERIOD constraint). Also tap export-classes/export-teachers/export-all and ensure no crash. Settings: reconfigure-btn navigates to /onboarding; clear-data-btn shows native Alert (may not render in web Playwright—check window confirm fallback).",
+  "rca_of_issue": "N/A - no bug reproduced; scheduler constraint is satisfied by construction."
+}

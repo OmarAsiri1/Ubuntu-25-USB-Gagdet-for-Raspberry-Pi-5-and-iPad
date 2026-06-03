@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getSchedule, getSetup, getTeachers } from "@/src/lib/store";
-import { GeneratedSchedule, SchoolSetup, Teacher, getClassSections } from "@/src/lib/types";
+import { GeneratedSchedule, SchoolSetup, STAGE_LABELS, Teacher, getClassSections } from "@/src/lib/types";
 
 export default function Home() {
   const router = useRouter();
@@ -35,6 +35,11 @@ export default function Home() {
             مرحباً 👋
           </Text>
           <Text style={styles.school}>{setup?.schoolName ?? "—"}</Text>
+          {setup && (
+            <Text style={styles.stage}>
+              المرحلة: {STAGE_LABELS[setup.stage]} · {setup.grades.length} صفوف
+            </Text>
+          )}
         </View>
 
         <View style={styles.statsGrid}>
@@ -47,16 +52,16 @@ export default function Home() {
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <Ionicons name="information-circle-outline" size={20} color="#1D4ED8" />
-            <Text style={styles.cardTitle}>قواعد التوزيع</Text>
+            <Text style={styles.cardTitle}>الخطوات</Text>
           </View>
           <Text style={styles.cardBody}>
-            • نمط أسبوع المعلم: 2 يوم × 7 + 1 يوم × 6 + 1 يوم × 5 + 1 يوم × 3 حصص.
+            ١. تحديد المرحلة والفصول والمنهج (تم في الإعداد).
           </Text>
           <Text style={styles.cardBody}>
-            • آخر حصة للمعلم تكون آخر حصة في اليوم (لا حصص فارغة بعدها).
+            ٢. إضافة المعلمين مع موادهم وفصولهم.
           </Text>
           <Text style={styles.cardBody}>
-            • لا يجوز التعارض: المعلم لا يدرس فصلين في نفس الوقت.
+            ٣. توليد الجدول لتوزيع الحصص بعدالة بين الجميع.
           </Text>
         </View>
 
@@ -118,6 +123,7 @@ const styles = StyleSheet.create({
   headerBlock: { marginBottom: 16 },
   welcome: { fontSize: 26, fontWeight: "800", color: "#0F172A", textAlign: "right", writingDirection: "rtl" },
   school: { fontSize: 15, color: "#475569", marginTop: 2, textAlign: "right", writingDirection: "rtl" },
+  stage: { fontSize: 12, color: "#64748B", marginTop: 4, textAlign: "right", writingDirection: "rtl" },
   statsGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 10, marginBottom: 16 },
   stat: { flexBasis: "47%", flexGrow: 1, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 14, padding: 14, gap: 4, alignItems: "flex-end" },
   statValue: { fontSize: 22, fontWeight: "800", color: "#0F172A" },

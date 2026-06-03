@@ -1,11 +1,11 @@
 import { storage } from "@/src/utils/storage";
 
-import { GeneratedSchedule, SchoolSetup, Teacher } from "./types";
+import { GeneratedSchedule, SchoolSetup, SchoolStage, Teacher, defaultCurriculumForStage } from "./types";
 
 const KEYS = {
-  setup: "tsd.setup.v1",
+  setup: "tsd.setup.v2",
   teachers: "tsd.teachers.v1",
-  schedule: "tsd.schedule.v1",
+  schedule: "tsd.schedule.v2",
 };
 
 // Setup
@@ -13,7 +13,20 @@ export async function getSetup(): Promise<SchoolSetup | null> {
   const raw = await storage.getItem<string>(KEYS.setup, "");
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as SchoolSetup;
+    const s = JSON.parse(raw) as Partial<SchoolSetup>;
+    // Migrate any older record missing stage/curriculum
+    if (!s.stage || !s.curriculum) {
+      const stage: SchoolStage = (s.stage as SchoolStage) ?? "intermediate";
+      const grades = s.grades ?? [];
+      return {
+        schoolName: s.schoolName ?? "مدرستي",
+        stage,
+        periodsPerDay: s.periodsPerDay ?? 6,
+        grades,
+        curriculum: defaultCurriculumForStage(stage, grades),
+      };
+    }
+    return s as SchoolSetup;
   } catch {
     return null;
   }

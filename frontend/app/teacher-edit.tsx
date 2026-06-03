@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import uuid from "react-native-uuid";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { computeTeacherLoad } from "@/src/lib/scheduler";
 import { getSetup, getTeachers, upsertTeacher } from "@/src/lib/store";
 import { COMMON_SUBJECTS, SchoolSetup, Teacher, getClassSections } from "@/src/lib/types";
 
@@ -27,7 +28,6 @@ export default function TeacherEdit() {
   const [subjects, setSubjects] = useState<string[]>([]);
   const [customSubject, setCustomSubject] = useState("");
   const [classIds, setClassIds] = useState<string[]>([]);
-  const [weeklyLoad, setWeeklyLoad] = useState("28");
 
   useEffect(() => {
     (async () => {
@@ -40,7 +40,6 @@ export default function TeacherEdit() {
           setName(t.name);
           setSubjects(t.subjects);
           setClassIds(t.classIds);
-          setWeeklyLoad(String(t.weeklyLoad));
         }
       }
     })();
@@ -60,26 +59,46 @@ export default function TeacherEdit() {
     setClassIds((arr) => (arr.includes(cid) ? arr.filter((x) => x !== cid) : [...arr, cid]));
   };
 
+  const toggleAllInGrade = (gradeId: string, allIds: string[]) => {
+    const allSelected = allIds.every((id) => classIds.includes(id));
+    if (allSelected) setClassIds((arr) => arr.filter((x) => !allIds.includes(x)));
+    else setClassIds((arr) => Array.from(new Set([...arr, ...allIds])));
+  };
+
+  const computedLoad = useMemo(() => {
+    if (!setup) return 0;
+    return computeTeacherLoad(setup, { id: "", name: "", subjects, classIds, weeklyLoad: 0 });
+  }, [setup, subjects, classIds]);
+
   const save = async () => {
     const t: Teacher = {
       id: params.id ?? (uuid.v4() as string),
       name: name.trim() || "بدون اسم",
       subjects,
       classIds,
-      weeklyLoad: Math.max(1, parseInt(weeklyLoad || "0", 10) || 28),
+      weeklyLoad: computedLoad,
     };
     await upsertTeacher(t);
     router.back();
   };
 
   const classes = setup ? getClassSections(setup) : [];
+  const classesByGrade = setup
+    ? setup.grades.map((g) => ({ grade: g, classes: classes.filter((c) => c.gradeId === g.id) }))
+    : [];
+
+  // Filter subject chips: hide subjects not in curriculum (still show COMMON_SUBJECTS as base list)
+  const availableSubjects = useMemo(() => {
+    if (!setup) return COMMON_SUBJECTS;
+    const fromCur = new Set<string>();
+    Object.values(setup.curriculum).forEach((c) => Object.keys(c).forEach((s) => fromCur.add(s)));
+    // Merge curriculum subjects + already-selected subjects + a few common ones
+    return Array.from(new Set([...Array.from(fromCur), ...subjects, ...COMMON_SUBJECTS]));
+  }, [setup, subjects]);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
-      >
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <View style={styles.header}>
           <Pressable testID="teacher-edit-close" onPress={() => router.back()} style={styles.closeBtn}>
             <Ionicons name="close" size={22} color="#0F172A" />
@@ -102,7 +121,7 @@ export default function TeacherEdit() {
 
           <Text style={styles.label}>المواد التي يدرسها</Text>
           <View style={styles.chipsWrap}>
-            {COMMON_SUBJECTS.map((s) => (
+            {availableSubjects.map((s) => (
               <Pressable
                 key={s}
                 testID={`subject-chip-${s}`}
@@ -129,33 +148,51 @@ export default function TeacherEdit() {
             </Pressable>
           </View>
 
-          <Text style={styles.label}>النصاب الأسبوعي (عدد الحصص)</Text>
-          <TextInput
-            testID="teacher-load-input"
-            style={styles.input}
-            placeholder="28"
-            placeholderTextColor="#94A3B8"
-            value={weeklyLoad}
-            onChangeText={setWeeklyLoad}
-            keyboardType="number-pad"
-            textAlign="right"
-          />
-
           <Text style={styles.label}>الفصول التي يدرّسها</Text>
-          <View style={styles.chipsWrap}>
-            {classes.map((c) => (
-              <Pressable
-                key={c.id}
-                testID={`class-chip-${c.id}`}
-                onPress={() => toggleClass(c.id)}
-                style={[styles.chip, classIds.includes(c.id) && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, classIds.includes(c.id) && styles.chipTextActive]}>{c.label}</Text>
-              </Pressable>
-            ))}
-            {classes.length === 0 && (
-              <Text style={styles.helper}>قم بإعداد الفصول أولاً من الإعدادات.</Text>
-            )}
+          {classesByGrade.map(({ grade, classes: gradeClasses }) => {
+            const ids = gradeClasses.map((c) => c.id);
+            const allSelected = ids.every((id) => classIds.includes(id));
+            return (
+              <View key={grade.id} style={styles.gradeBlock}>
+                <View style={styles.gradeHead}>
+                  <Pressable
+                    testID={`grade-all-${grade.id}`}
+                    onPress={() => toggleAllInGrade(grade.id, ids)}
+                    style={[styles.smallToggle, allSelected && styles.smallToggleActive]}
+                  >
+                    <Text style={[styles.smallToggleText, allSelected && { color: "#FFFFFF" }]}>
+                      {allSelected ? "إلغاء الكل" : "تحديد الكل"}
+                    </Text>
+                  </Pressable>
+                  <Text style={styles.gradeHeadText}>{grade.name}</Text>
+                </View>
+                <View style={styles.chipsWrap}>
+                  {gradeClasses.map((c) => (
+                    <Pressable
+                      key={c.id}
+                      testID={`class-chip-${c.id}`}
+                      onPress={() => toggleClass(c.id)}
+                      style={[styles.chipClass, classIds.includes(c.id) && styles.chipActive]}
+                    >
+                      <Text style={[styles.chipText, classIds.includes(c.id) && styles.chipTextActive]}>
+                        {c.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            );
+          })}
+          {classes.length === 0 && (
+            <Text style={styles.helper}>قم بإعداد الفصول أولاً من الإعدادات.</Text>
+          )}
+
+          <View style={styles.loadBox}>
+            <Text style={styles.loadLabel}>النصاب الأسبوعي المحسوب</Text>
+            <Text style={styles.loadValue} testID="computed-load">{computedLoad} حصة</Text>
+            <Text style={styles.loadHint}>
+              يُحسب تلقائياً من المنهج × عدد الفصول × المواد المختارة.
+            </Text>
           </View>
         </ScrollView>
 
@@ -179,11 +216,22 @@ const styles = StyleSheet.create({
   helper: { fontSize: 13, color: "#94A3B8", textAlign: "right", writingDirection: "rtl" },
   chipsWrap: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: "#E2E8F0", backgroundColor: "#FFFFFF" },
+  chipClass: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#E2E8F0", backgroundColor: "#FFFFFF", minWidth: 56, alignItems: "center" },
   chipActive: { backgroundColor: "#DBEAFE", borderColor: "#2563EB" },
   chipText: { fontSize: 13, fontWeight: "700", color: "#475569" },
   chipTextActive: { color: "#1D4ED8" },
   addCustomRow: { flexDirection: "row-reverse", gap: 8, marginTop: 10 },
   addSmall: { width: 48, height: 48, borderRadius: 12, backgroundColor: "#2563EB", alignItems: "center", justifyContent: "center" },
+  gradeBlock: { padding: 12, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 12, marginBottom: 10 },
+  gradeHead: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  gradeHeadText: { fontSize: 14, fontWeight: "800", color: "#0F172A" },
+  smallToggle: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: "#F1F5F9" },
+  smallToggleActive: { backgroundColor: "#2563EB" },
+  smallToggleText: { fontSize: 12, fontWeight: "700", color: "#0F172A" },
+  loadBox: { marginTop: 20, padding: 14, backgroundColor: "#EFF6FF", borderRadius: 12, borderWidth: 1, borderColor: "#DBEAFE" },
+  loadLabel: { fontSize: 13, color: "#475569", marginBottom: 4, textAlign: "right", writingDirection: "rtl" },
+  loadValue: { fontSize: 24, fontWeight: "800", color: "#1D4ED8", textAlign: "right", writingDirection: "rtl" },
+  loadHint: { fontSize: 11, color: "#64748B", marginTop: 4, textAlign: "right", writingDirection: "rtl" },
   footer: { padding: 16, backgroundColor: "#FFFFFF", borderTopWidth: 1, borderTopColor: "#E2E8F0" },
   saveBtn: { backgroundColor: "#2563EB", paddingVertical: 16, borderRadius: 12, alignItems: "center" },
   saveBtnText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },

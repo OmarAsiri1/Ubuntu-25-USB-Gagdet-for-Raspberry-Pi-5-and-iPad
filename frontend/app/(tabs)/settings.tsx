@@ -5,7 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { clearAll, getSetup } from "@/src/lib/store";
-import { SchoolSetup, getClassSections } from "@/src/lib/types";
+import { SchoolSetup, STAGE_LABELS, getClassSections } from "@/src/lib/types";
 
 export default function Settings() {
   const router = useRouter();
@@ -45,8 +45,10 @@ export default function Settings() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
         <View style={styles.card}>
           <Row label="اسم المدرسة" value={setup?.schoolName ?? "—"} />
+          <Row label="المرحلة" value={setup ? STAGE_LABELS[setup.stage] : "—"} />
           <Row label="الحصص في اليوم" value={String(setup?.periodsPerDay ?? "—")} />
-          <Row label="عدد المراحل" value={String(setup?.grades.length ?? 0)} />
+          <Row label="حصص أسبوعياً لكل فصل" value={String((setup?.periodsPerDay ?? 0) * 5)} />
+          <Row label="عدد الصفوف" value={String(setup?.grades.length ?? 0)} />
           <Row label="عدد الفصول الكلي" value={String(sections.length)} />
         </View>
 
